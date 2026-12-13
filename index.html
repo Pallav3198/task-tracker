@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f5bea">
+<title>Task Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>/*__BOOT__*/</script>
+<script>if(!window.__BOOT)document.write('<script src="config.js"><\/script>')</script>
+<script>
+// Backend URL for hosting outside Apps Script (GitHub Pages / Android app): set in config.js
+const DEFAULT_API_URL = window.TT_API_URL || '';
+</script>
+<style>
+:root{
+--bg:#f4f5f7;--surface:#fff;--text:#14161a;--muted:#667085;--line:#e4e7ec;--soft:#f2f4f7;
+--accent:#2f5bea;--accent-ink:#fff;--accent-soft:#e9efff;
+--ok:#12805c;--ok-soft:#e3f6ee;--warn:#b54708;--warn-soft:#fef0e1;--bad:#c4320a;--bad-soft:#fdecea;
+--violet:#6941c6;--violet-soft:#f1ebff;
+--radius:12px;--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+@media (prefers-color-scheme:dark){:root{
+--bg:#0f1115;--surface:#181b21;--text:#e8eaee;--muted:#98a2b3;--line:#2a2f38;--soft:#21252d;
+--accent:#6b8cff;--accent-ink:#0f1115;--accent-soft:#1f2a4d;
+--ok:#4cc38a;--ok-soft:#15352a;--warn:#f5a35c;--warn-soft:#3a2716;--bad:#ff7a66;--bad-soft:#3d1d18;
+--violet:#b69cff;--violet-soft:#2a2244;--shadow:none;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+.hidden{display:none!important}
+header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+header.top h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.chip.role{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.icon-btn{border:0;background:transparent;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--muted)}
+.icon-btn:hover{background:var(--soft)}
+.icon-btn svg{width:20px;height:20px}
+main{max-width:860px;margin:0 auto;padding:14px 14px 110px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;padding:6px 12px;border-radius:8px;color:var(--muted);font-size:14px}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow);font-weight:600}
+.input,select.input,textarea.input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:none}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.toolbar .input{width:auto;flex:1 1 140px;min-width:0}
+.toolbar select.input{flex:0 1 auto}
+.list{display:flex;flex-direction:column;gap:8px}
+.card{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow)}
+.card:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.card .t{font-weight:600;display:flex;gap:8px;align-items:flex-start}
+.card .t span{flex:1}
+.card.done .t span{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 50%,transparent)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.pill{padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.s-todo{background:var(--soft);color:var(--muted)}
+.s-prog{background:var(--accent-soft);color:var(--accent)}
+.s-hold{background:var(--warn-soft);color:var(--warn)}
+.s-done{background:var(--ok-soft);color:var(--ok)}
+.tag-int{background:var(--soft);color:var(--muted);border:1px dashed var(--line)}
+.tag-sup{background:var(--violet-soft);color:var(--violet)}
+.due-over{color:var(--bad);font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:none;background:var(--line)}
+.p-Low{background:#98a2b3}.p-Normal{background:var(--accent)}.p-High{background:#f79009}.p-Urgent{background:#d92d20}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.fab{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:6;border:0;background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:13px 18px;font-weight:600;box-shadow:0 6px 16px rgba(47,91,234,.35);display:flex;gap:6px;align-items:center}
+body.sup .fab{bottom:calc(20px + env(safe-area-inset-bottom))}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav.bottom button{flex:1;border:0;background:transparent;padding:10px 0 12px;color:var(--muted);font-size:12.5px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.bottom button svg{width:22px;height:22px}
+nav.bottom button.on{color:var(--accent);font-weight:600}
+@media (min-width:760px){
+nav.bottom{position:static;max-width:860px;margin:0 auto;border:0;background:transparent;padding:12px 14px 0;gap:8px;justify-content:flex-start}
+nav.bottom button{flex:none;flex-direction:row;gap:6px;padding:8px 14px;border-radius:10px;font-size:14px}
+nav.bottom button.on{background:var(--accent-soft)}
+nav.bottom button svg{width:18px;height:18px}
+.fab{bottom:24px}
+main{padding-bottom:60px}
+}
+/* notes */
+.note-add{display:flex;gap:8px;margin-bottom:12px}
+.note{display:flex;align-items:flex-start;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.note input[type=checkbox]{width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent);flex:none}
+.note .txt{flex:1;white-space:pre-wrap;word-break:break-word;cursor:text}
+.note.done .txt{color:var(--muted);text-decoration:line-through}
+.note textarea{flex:1}
+.note .x{border:0;background:transparent;color:var(--muted);padding:0 4px;font-size:18px;line-height:1}
+.section-h{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px;color:var(--muted);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+/* buttons */
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn.danger{color:var(--bad)}
+.btn.sm{padding:5px 10px;font-size:13px;border-radius:8px}
+.btn.link{border:0;background:transparent;padding:4px 6px;color:var(--accent)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:680px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:0 0 calc(16px + env(safe-area-inset-bottom))}
+@media (min-width:760px){.overlay{align-items:center}.sheet{border-radius:18px;max-height:88vh}}
+.sheet-h{position:sticky;top:0;background:var(--surface);z-index:1;display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.sheet-h h2{font-size:16px;margin:0;flex:1}
+.sheet-b{padding:14px 16px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.field .hint{font-size:12.5px;color:var(--muted);margin-top:4px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+textarea.input{min-height:90px;resize:vertical}
+.switch{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer}
+.switch input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.switch div{flex:1}
+.switch small{display:block;color:var(--muted);font-size:12.5px}
+.switch.disabled{opacity:.55}
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:6px 0 12px}
+.kv div{background:var(--soft);border-radius:10px;padding:8px 10px}
+.kv b{display:block;font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.desc{white-space:pre-wrap;word-break:break-word;background:var(--soft);border-radius:10px;padding:10px 12px;margin-bottom:6px}
+.file{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.file:last-child{border-bottom:0}
+.file .nm{flex:1;min-width:0}
+.file .nm div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.file .nm small{color:var(--muted)}
+.file .acts{display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-end}
+.trail{list-style:none;margin:0;padding:0}
+.trail li{position:relative;padding:0 0 12px 18px;border-left:2px solid var(--line);margin-left:5px}
+.trail li:last-child{border-left-color:transparent}
+.trail li::before{content:"";position:absolute;left:-6px;top:3px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
+.trail .when{font-size:12px;color:var(--muted)}
+.trail .what{white-space:pre-wrap;word-break:break-word}
+.box{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}
+.picked{font-size:13px;color:var(--muted);margin-top:6px}
+.picked div{display:flex;justify-content:space-between;gap:8px}
+/* toast + busy */
+#toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14161a;color:#fff;padding:10px 16px;border-radius:10px;z-index:40;font-size:14px;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+#toast.err{background:#b42318}
+#busy{position:fixed;top:0;left:0;right:0;height:3px;z-index:50;background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:50% 100%;animation:slide 1s linear infinite}
+@keyframes slide{from{background-position:-50% 0}to{background-position:150% 0}}
+/* login */
+.login{max-width:420px;margin:12vh auto;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.login h2{margin:0 0 6px}
+.login p{color:var(--muted);margin:0 0 16px}
+</style>
+</head>
+<body>
+<div id="busy" class="hidden"></div>
+<section id="login" class="login hidden">
+<h2>Task Tracker</h2>
+<p>Paste your personal link or access key to sign in.</p>
+<form id="loginForm">
+<div class="field"><input class="input" id="keyInput" placeholder="Link or access key" autocomplete="off" required></div>
+<div class="field hidden" id="apiField"><input class="input" id="apiInput" placeholder="Backend URL (…/exec)" autocomplete="off"></div>
+<button class="btn primary" style="width:100%">Continue</button>
+</form>
+<p id="loginErr" style="color:var(--bad);margin-top:12px" class="hidden"></p>
+</section>
+<div id="app" class="hidden">
+<header class="top">
+<h1 id="appTitle">Task Tracker</h1>
+<span class="chip role" id="roleChip"></span>
+<button class="icon-btn" id="refreshBtn" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+<button class="icon-btn" id="logoutBtn" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
+</header>
+<nav class="bottom coord-only">
+<button data-view="tasks" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Tasks</button>
+<button data-view="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>To-do notes</button>
+</nav>
+<main>
+<section id="view-tasks">
+<div class="toolbar">
+<div class="seg" id="statusSeg">
+<button data-v="open" class="on">Open</button><button data-v="done">Completed</button><button data-v="all">All</button>
+</div>
+<input class="input" id="search" type="search" placeholder="Search tasks">
+<select class="input" id="catFilter"><option value="">All categories</option></select>
+<select class="input coord-only" id="visFilter">
+<option value="">Shared + internal</option><option value="shared">Shared with supervisor</option><option value="internal">Internal only</option>
+</select>
+<select class="input sup-only" id="byFilter">
+<option value="">All shared tasks</option><option value="supervisor">Assigned by me</option>
+</select>
+</div>
+<div class="list" id="taskList"></div>
+</section>
+<section id="view-notes" class="hidden">
+<form class="note-add" id="noteForm">
+<input class="input" id="noteInput" placeholder="Something to do…" autocomplete="off">
+<button class="btn primary">Add</button>
+</form>
+<div class="list" id="noteList"></div>
+<div class="actions"><button class="btn sm hidden" id="clearDone">Clear completed</button></div>
+</section>
+</main>
+<button class="fab" id="fab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span id="fabLabel">New task</span></button>
+</div>
+<div id="modal" class="overlay hidden"><div class="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="hidden"></div>
+<script>
+'use strict';
+const BOOT = window.__BOOT || {};
+const LS = {
+get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const qs = new URLSearchParams(location.search);
+const S = {
+key: BOOT.key || qs.get('k') || LS.get('tt_key', ''),
+api: qs.get('api') || LS.get('tt_api', '') || DEFAULT_API_URL,
+me: null, tasks: [], notes: [], view: 'tasks',
+filter: { status: 'open', q: '', cat: '', vis: '', by: '' }
+};
+if (qs.get('api')) LS.set('tt_api', qs.get('api'));
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isC = () => S.me && S.me.role === 'coordinator';
+/* ---------------- API ---------------- */
+let busyCount = 0;
+function busy(on) { busyCount += on ? 1 : -1; $('#busy').classList.toggle('hidden', busyCount <= 0); }
+async function api(action, params = {}) {
+const body = Object.assign({ key: S.key, action }, params);
+busy(true);
+try {
+if (BOOT.gas && window.google && google.script) {
+const r = await new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej).api(body));
+if (!r || !r.ok) throw new Error((r && r.error) || 'Request failed');
+return r.data;
+}
+if (!S.api) throw new Error('Backend URL is not set');
+const resp = await fetch(S.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' });
+let j;
+try { j = await resp.json(); } catch (e) { throw new Error('Unexpected reply from server (' + resp.status + ')'); }
+if (!j.ok) throw new Error(j.error || 'Request failed');
+return j.data;
+} finally { busy(false); }
+}
+let toastT;
+function toast(msg, err) {
+const t = $('#toast');
+t.textContent = msg; t.className = err ? 'err' : '';
+clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), err ? 5000 : 2400);
+}
+const fail = e => { console.error(e); toast(e.message || String(e), true); };
+/* ---------------- Formatting ---------------- */
+function todayStr() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function fmtDate(s) {
+if (!s) return '';
+const [y, m, d] = s.split('-').map(Number);
+const dt = new Date(y, m - 1, d);
+return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: y === new Date().getFullYear() ? undefined : 'numeric' });
+}
+function fmtTime(iso) { if (!iso) return ''; const d = new Date(iso); return d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+function fmtSize(n) { n = Number(n) || 0; return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+const statusCls = s => ({ 'To Do': 's-todo', 'In Progress': 's-prog', 'On Hold': 's-hold', 'Completed': 's-done' }[s] || 's-todo');
+const overdue = t => t.dueDate && t.status !== 'Completed' && t.dueDate < todayStr();
+/* ---------------- Boot ---------------- */
+async function start() {
+if (!S.key || (!BOOT.gas && !S.api)) return showLogin();
+try {
+S.me = await api('whoami');
+} catch (e) {
+return showLogin(e.message);
+}
+LS.set('tt_key', S.key);
+if (qs.get('k') && !BOOT.gas) history.replaceState(null, '', location.pathname); // keep key out of the address bar
+$('#login').classList.add('hidden');
+$('#app').classList.remove('hidden');
+document.body.classList.toggle('sup', !isC());
+$$('.coord-only').forEach(el => el.classList.toggle('hidden', !isC()));
+$$('.sup-only').forEach(el => el.classList.toggle('hidden', isC()));
+$('#appTitle').textContent = S.me.appName;
+document.title = S.me.appName;
+$('#roleChip').textContent = isC() ? S.me.coordinatorName : S.me.supervisorName;
+$('#fabLabel').textContent = isC() ? 'New task' : 'Assign task';
+$('#catFilter').innerHTML = '<option value="">All categories</option>' + S.me.categories.map(c => `<option>${esc(c)}</option>`).join('');
+await loadTasks();
+if (isC()) loadNotes();
+}
+function showLogin(err) {
+$('#app').classList.add('hidden');
+$('#login').classList.remove('hidden');
+$('#apiField').classList.toggle('hidden', !!(BOOT.gas || S.api));
+$('#loginErr').classList.toggle('hidden', !err);
+$('#loginErr').textContent = err || '';
+}
+$('#loginForm').addEventListener('submit', e => {
+e.preventDefault();
+const raw = $('#keyInput').value.trim();
+let key = raw, api = $('#apiInput').value.trim();
+try {
+const u = new URL(raw);
+key = u.searchParams.get('k') || '';
+if (u.searchParams.get('api')) api = u.searchParams.get('api');
+else if (/\/exec$/.test(u.pathname) && !api) api = u.origin + u.pathname;
+} catch (_) { /* plain key */ }
+if (api) { S.api = api; LS.set('tt_api', api); }
+S.key = key;
+start();
+});
+$('#logoutBtn').onclick = () => { if (!confirm('Sign out on this device?')) return; LS.del('tt_key'); S.key = ''; S.me = null; showLogin(); };
+$('#refreshBtn').onclick = () => { loadTasks(); if (isC()) loadNotes(); };
+/* ---------------- Views ---------------- */
+$$('nav.bottom button').forEach(b => b.onclick = () => setView(b.dataset.view));
+function setView(v) {
+S.view = v;
+$$('nav.bottom button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+$('#view-tasks').classList.toggle('hidden', v !== 'tasks');
+$('#view-notes').classList.toggle('hidden', v !== 'notes');
+$('#fab').classList.toggle('hidden', v !== 'tasks');
+}
+/* ---------------- Tasks list ---------------- */
+async function loadTasks() {
+try { S.tasks = await api('listTasks'); renderTasks(); } catch (e) { fail(e); }
+}
+$$('#statusSeg button').forEach(b => b.onclick = () => {
+S.filter.status = b.dataset.v;
+$$('#statusSeg button').forEach(x => x.classList.toggle('on', x === b));
+renderTasks();
+});
+$('#search').oninput = e => { S.filter.q = e.target.value.toLowerCase(); renderTasks(); };
+$('#catFilter').onchange = e => { S.filter.cat = e.target.value; renderTasks(); };
+$('#visFilter').onchange = e => { S.filter.vis = e.target.value; renderTasks(); };
+$('#byFilter').onchange = e => { S.filter.by = e.target.value; renderTasks(); };
+function renderTasks() {
+const f = S.filter;
+let list = S.tasks.filter(t =>
+(f.status === 'all' || (f.status === 'done') === (t.status === 'Completed')) &&
+(!f.cat || t.category === f.cat) &&
+(!f.vis || (f.vis === 'shared') === !!t.visibleToSupervisor) &&
+(!f.by || t.createdBy === f.by) &&
+(!f.q || (t.title + ' ' + t.description + ' ' + t.category).toLowerCase().includes(f.q)));
+if (f.status === 'open') {
+const rank = { Urgent: 0, High: 1, Normal: 2, Low: 3 };
+list.sort((a, b) => (overdue(b) - overdue(a)) || ((a.dueDate || '9999') .localeCompare(b.dueDate || '9999')) || (rank[a.priority] - rank[b.priority]));
+}
+const el = $('#taskList');
+if (!list.length) {
+el.innerHTML = `<div class="empty">${S.tasks.length ? 'No tasks match these filters.' : (isC() ? 'No tasks yet. Tap “New task” to add one.' : 'Nothing shared yet. Tap “Assign task” to give the coordinator a task.')}</div>`;
+return;
+}
+el.innerHTML = list.map(t => `
+<button class="card ${t.status === 'Completed' ? 'done' : ''}" data-id="${esc(t.id)}">
+<div class="t"><i class="dot p-${esc(t.priority)}" title="${esc(t.priority)} priority"></i><span>${esc(t.title)}</span></div>
+<div class="meta">
+<span class="pill ${statusCls(t.status)}">${esc(t.status)}</span>
+${t.category ? `<span>${esc(t.category)}</span>` : ''}
+${t.dueDate ? `<span class="${overdue(t) ? 'due-over' : ''}">· Due ${fmtDate(t.dueDate)}${overdue(t) ? ' (overdue)' : ''}</span>` : ''}
+${t.fileCount ? `<span>· ${t.fileCount} file${t.fileCount > 1 ? 's' : ''}</span>` : ''}
+${t.createdBy === 'supervisor' ? `<span class="pill tag-sup">From ${isC() ? esc(S.me.supervisorName) : 'you'}</span>` : ''}
+${isC() && !t.visibleToSupervisor ? '<span class="pill tag-int">Internal</span>' : ''}
+</div>
+</button>`).join('');
+$$('.card', el).forEach(c => c.onclick = () => openTask(c.dataset.id));
+}
+/* ---------------- Modal helpers ---------------- */
+function openModal(title, bodyHtml, headExtra = '') {
+const m = $('#modal');
+$('.sheet', m).innerHTML = `<div class="sheet-h"><h2>${esc(title)}</h2>${headExtra}<button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sheet-b">${bodyHtml}</div>`;
+m.classList.remove('hidden');
+document.body.style.overflow = 'hidden';
+$$('[data-close]', m).forEach(b => b.onclick = closeModal);
+return $('.sheet', m);
+}
+function closeModal() { $('#modal').classList.add('hidden'); document.body.style.overflow = ''; }
+$('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').classList.contains('hidden')) closeModal(); });
+function readFiles(input) {
+const max = (S.me.maxFileMB || 25) * 1048576;
+return Promise.all(Array.from(input.files || []).map(f => new Promise((res, rej) => {
+if (f.size > max) return rej(new Error(`"${f.name}" is larger than ${S.me.maxFileMB} MB`));
+const r = new FileReader();
+r.onload = () => res({ name: f.name, mimeType: f.type || 'application/octet-stream', data: String(r.result).split(',')[1] || '' });
+r.onerror = () => rej(new Error('Could not read ' + f.name));
+r.readAsDataURL(f);
+})));
+}
+function fileField(id, label = 'Files', multiple = true) {
+return `<div class="field"><label for="${id}">${label}</label><input class="input" type="file" id="${id}" ${multiple ? 'multiple' : ''}><div class="picked" id="${id}-list"></div></div>`;
+}
+function wirePicked(root, id) {
+const inp = $('#' + id, root);
+if (!inp) return;
+inp.onchange = () => {
+$('#' + id + '-list', root).innerHTML = Array.from(inp.files).map(f => `<div><span>${esc(f.name)}</span><span>${fmtSize(f.size)}</span></div>`).join('');
+};
+}
+function notifyBox(id, visible) {
+const on = LS.get('tt_notify', '1') === '1';
+return `<label class="switch ${visible ? '' : 'disabled'}" id="${id}-wrap"><input type="checkbox" id="${id}" ${on && visible ? 'checked' : ''} ${visible ? '' : 'disabled'}>
+<div>Email ${esc(S.me.supervisorName)} about this<small id="${id}-hint">${visible ? 'Sends the task details to the supervisor' : 'Internal tasks never email the supervisor'}</small></div></label>`;
+}
+function readNotify(root, id) {
+const el = $('#' + id, root);
+if (!el || el.disabled) return false;
+LS.set('tt_notify', el.checked ? '1' : '0');
+return el.checked;
+}
+function setBtnBusy(btn, on, text) { btn.disabled = on; if (text) btn.textContent = text; }
+/* ---------------- Task detail ---------------- */
+async function openTask(id) {
+try { renderTask(await api('getTask', { id })); } catch (e) { fail(e); }
+}
+function renderTask(d) {
+const t = d.task, c = isC();
+const canAddFiles = c || t.createdBy === 'supervisor';
+const kv = [
+['Status', `<span class="pill ${statusCls(t.status)}">${esc(t.status)}</span>`],
+['Priority', esc(t.priority)], ['Category', esc(t.category || '—')],
+['Assigned', fmtDate(t.assignedDate) || '—'],
+['Due', t.dueDate ? `<span class="${overdue(t) ? 'due-over' : ''}">${fmtDate(t.dueDate)}</span>` : '—'],
+['From', t.createdBy === 'supervisor' ? esc(S.me.supervisorName) : esc(S.me.coordinatorName)]
+];
+if (t.completedAt) kv.push(['Completed', fmtTime(t.completedAt)]);
+const files = d.files.map(f => `
+<div class="file" data-fid="${esc(f.id)}">
+<div class="nm"><div>${esc(f.name)}</div><small>${fmtSize(f.size)}${f.version > 1 ? ' · v' + f.version : ''}${f.kind === 'submission' ? ' · Submission' : ''} · ${esc(f.uploadedBy)} · ${fmtTime(f.updatedAt || f.createdAt)}</small></div>
+<div class="acts">
+<button class="btn sm link" data-dl>Download</button>
+${c && f.url ? `<a class="btn sm link" href="${esc(f.url)}" target="_blank" rel="noopener">Drive</a>` : ''}
+${c ? '<button class="btn sm link" data-rep>Replace</button><button class="btn sm link danger" data-del>Delete</button>' : ''}
+</div>
+</div>`).join('') || '<div class="hint" style="color:var(--muted)">No files.</div>';
+const trail = d.trail
+? (d.trail.length ? `<ul class="trail">${d.trail.map(x => `<li><div class="when">${fmtTime(x.at)} · ${esc(x.by)}</div><div class="what">${esc(x.text)}</div></li>`).join('')}</ul>` : '<div style="color:var(--muted)">No activity yet.</div>')
+: `<div style="color:var(--muted)">The coordinator hasn't shared the progress trail for this task.</div>`;
+const coordTools = c ? `
+<div class="box">
+<div class="field"><label for="pNote">Progress update</label><textarea class="input" id="pNote" placeholder="What changed? (added to the trail)"></textarea></div>
+<div class="row2">
+<div class="field"><label for="pStatus">Status</label><select class="input" id="pStatus">${S.me.statuses.map(s => `<option ${s === t.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
+<div class="field" style="display:flex;align-items:flex-end"><button class="btn primary" id="pSave" style="width:100%">Save update</button></div>
+</div>
+${notifyBox('pNotify', t.visibleToSupervisor)}
+</div>
+<div class="section-h">Sharing</div>
+<label class="switch"><input type="checkbox" id="tVis" ${t.visibleToSupervisor ? 'checked' : ''}><div>Visible to ${esc(S.me.supervisorName)}<small>Off = internal task, only you can see it</small></div></label>
+<label class="switch"><input type="checkbox" id="tTrail" ${t.shareTrail ? 'checked' : ''}><div>Share progress trail<small>Let the supervisor see the activity history below</small></div></label>` : '';
+const head = c ? `<button class="btn sm" id="tEdit">Edit</button>` : '';
+const sheet = openModal(t.title, `
+${c && !t.visibleToSupervisor ? '<span class="pill tag-int">Internal</span> ' : ''}${t.createdBy === 'supervisor' ? `<span class="pill tag-sup">Assigned by ${esc(S.me.supervisorName)}</span>` : ''}
+<div class="kv">${kv.map(([k, v]) => `<div><b>${k}</b>${v}</div>`).join('')}</div>
+${t.description ? `<div class="desc">${esc(t.description)}</div>` : ''}
+${c && t.status !== 'Completed' ? `<div class="actions" style="justify-content:flex-start"><button class="btn primary" id="tSubmit">Submit &amp; complete</button></div>` : ''}
+${coordTools}
+<div class="section-h"><span>Files (${d.files.length})</span>${canAddFiles ? '<button class="btn sm" id="fAdd">Add files</button>' : ''}</div>
+<div>${files}</div>
+<input type="file" id="fPick" multiple class="hidden"><input type="file" id="fRep" class="hidden">
+<div class="section-h"><span>Progress trail</span>${c ? `<span style="text-transform:none;font-weight:500">${t.shareTrail ? 'Shared with supervisor' : 'Private'}</span>` : ''}</div>
+${trail}
+${c ? `<div class="actions" style="justify-content:space-between;margin-top:22px"><button class="btn danger" id="tDel">Delete task</button>${t.folderUrl ? `<a class="btn" href="${esc(t.folderUrl)}" target="_blank" rel="noopener">Open Drive folder</a>` : ''}</div>` : ''}
+`, head);
+const refresh = async nd => { renderTask(nd); loadTasks(); };
+// downloads
+$$('[data-dl]', sheet).forEach(b => b.onclick = async () => {
+const fid = b.closest('.file').dataset.fid;
+try {
+const r = await api('downloadFile', { fileId: fid });
+const bin = atob(r.data), arr = new Uint8Array(bin.length);
+for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+const url = URL.createObjectURL(new Blob([arr], { type: r.mimeType }));
+const a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
+setTimeout(() => URL.revokeObjectURL(url), 4000);
+} catch (e) { fail(e); }
+});
+// add files
+const pick = $('#fPick', sheet);
+if ($('#fAdd', sheet)) $('#fAdd', sheet).onclick = () => pick.click();
+pick.onchange = async () => {
+try {
+const files = await readFiles(pick);
+if (!files.length) return;
+const notify = c && t.visibleToSupervisor && LS.get('tt_notify', '1') === '1' && confirm(`Email ${S.me.supervisorName} about the new file(s)?`);
+refresh(await api('uploadFiles', { taskId: t.id, files, notify }));
+toast('Files uploaded');
+} catch (e) { fail(e); }
+};
+if (!c) return;
+// replace / delete file
+const rep = $('#fRep', sheet); let repId = null;
+$$('[data-rep]', sheet).forEach(b => b.onclick = () => { repId = b.closest('.file').dataset.fid; rep.click(); });
+rep.onchange = async () => {
+try {
+const [file] = await readFiles(rep);
+if (!file) return;
+refresh(await api('replaceFile', { fileId: repId, file }));
+toast('File updated');
+} catch (e) { fail(e); }
+};
+$$('[data-del]', sheet).forEach(b => b.onclick = async () => {
+const fid = b.closest('.file').dataset.fid;
+if (!confirm('Delete this file? It moves to Drive trash.')) return;
+try { refresh(await api('deleteFile', { fileId: fid })); toast('File deleted'); } catch (e) { fail(e); }
+});
+// progress update
+$('#pSave', sheet).onclick = async e => {
+const text = $('#pNote', sheet).value.trim(), status = $('#pStatus', sheet).value;
+if (!text && status === t.status) return toast('Write an update or change the status', true);
+const btn = e.currentTarget; setBtnBusy(btn, true, 'Saving…');
+try {
+refresh(await api('updateTask', { id: t.id, status, progressNote: text, notify: readNotify(sheet, 'pNotify') }));
+toast('Update saved');
+} catch (err) { setBtnBusy(btn, false, 'Save update'); fail(err); }
+};
+// sharing toggles
+$('#tVis', sheet).onchange = async e => {
+try { refresh(await api('updateTask', { id: t.id, visibleToSupervisor: e.target.checked })); toast(e.target.checked ? 'Now visible to supervisor' : 'Now internal'); } catch (err) { fail(err); }
+};
+$('#tTrail', sheet).onchange = async e => {
+try { refresh(await api('updateTask', { id: t.id, shareTrail: e.target.checked })); toast(e.target.checked ? 'Trail shared' : 'Trail private'); } catch (err) { fail(err); }
+};
+$('#tEdit', sheet).onclick = () => taskForm(t);
+if ($('#tSubmit', sheet)) $('#tSubmit', sheet).onclick = () => submitForm(t);
+$('#tDel', sheet).onclick = async () => {
+if (!confirm(`Delete “${t.title}”? Its files move to Drive trash. This cannot be undone here.`)) return;
+try { await api('deleteTask', { id: t.id }); closeModal(); loadTasks(); toast('Task deleted'); } catch (e) { fail(e); }
+};
+}
+/* ---------------- Create / edit form ---------------- */
+function taskForm(t) {
+const edit = !!t, c = isC();
+t = t || { title: '', description: '', category: '', priority: 'Normal', status: 'To Do', assignedDate: todayStr(), dueDate: '', visibleToSupervisor: true, shareTrail: false };
+const title = edit ? 'Edit task' : (c ? 'New task' : 'Assign a task');
+const sheet = openModal(title, `
+<form id="tf">
+<div class="field"><label for="fTitle">Title *</label><input class="input" id="fTitle" required maxlength="200" value="${esc(t.title)}"></div>
+<div class="field"><label for="fDesc">Details</label><textarea class="input" id="fDesc">${esc(t.description)}</textarea></div>
+<div class="row2">
+<div class="field"><label for="fCat">Category</label><input class="input" id="fCat" list="catList" value="${esc(t.category)}" placeholder="e.g. Report"><datalist id="catList">${S.me.categories.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+<div class="field"><label for="fPrio">Priority</label><select class="input" id="fPrio">${S.me.priorities.map(p => `<option ${p === t.priority ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+</div>
+<div class="row2">
+<div class="field"><label for="fAssigned">Assigned date</label><input class="input" type="date" id="fAssigned" value="${esc(t.assignedDate)}"></div>
+<div class="field"><label for="fDue">Due date</label><input class="input" type="date" id="fDue" value="${esc(t.dueDate)}"></div>
+</div>
+${c && edit ? `<div class="field"><label for="fStatus">Status</label><select class="input" id="fStatus">${S.me.statuses.map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>` : ''}
+${edit ? '' : fileField('fFiles', 'Attach files (optional)')}
+${c ? `
+<label class="switch"><input type="checkbox" id="fVis" ${t.visibleToSupervisor ? 'checked' : ''}><div>Visible to ${esc(S.me.supervisorName)}<small>Off = internal task, only you can see it</small></div></label>
+<label class="switch"><input type="checkbox" id="fTrail" ${t.shareTrail ? 'checked' : ''}><div>Share progress trail<small>Supervisor can see the activity history</small></div></label>
+${notifyBox('fNotify', t.visibleToSupervisor)}` :
+`<div class="hint" style="color:var(--muted);font-size:13px">${esc(S.me.coordinatorName)} gets an email with these details as soon as you assign it.</div>`}
+<div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="fSave">${edit ? 'Save changes' : (c ? 'Create task' : 'Assign task')}</button></div>
+</form>`);
+$$('[data-close]', sheet).forEach(b => b.onclick = closeModal);
+wirePicked(sheet, 'fFiles');
+if (c) {
+const vis = $('#fVis', sheet), nb = $('#fNotify', sheet);
+vis.onchange = () => {
+nb.disabled = !vis.checked; if (!vis.checked) nb.checked = false; else nb.checked = LS.get('tt_notify', '1') === '1';
+$('#fNotify-wrap', sheet).classList.toggle('disabled', !vis.checked);
+$('#fNotify-hint', sheet).textContent = vis.checked ? 'Sends the task details to the supervisor' : 'Internal tasks never email the supervisor';
+$('#fTrail', sheet).disabled = !vis.checked;
+};
+$('#fTrail', sheet).disabled = !vis.checked;
+}
+$('#tf', sheet).onsubmit = async e => {
+e.preventDefault();
+const btn = $('#fSave', sheet), label = btn.textContent;
+setBtnBusy(btn, true, 'Saving…');
+try {
+const p = {
+title: $('#fTitle', sheet).value, description: $('#fDesc', sheet).value,
+category: $('#fCat', sheet).value || 'General', priority: $('#fPrio', sheet).value,
+assignedDate: $('#fAssigned', sheet).value, dueDate: $('#fDue', sheet).value
+};
+if (c) Object.assign(p, { visibleToSupervisor: $('#fVis', sheet).checked, shareTrail: $('#fTrail', sheet).checked, notify: readNotify(sheet, 'fNotify') });
+if (c && edit) p.status = $('#fStatus', sheet).value;
+let d;
+if (edit) d = await api('updateTask', Object.assign({ id: t.id }, p));
+else { p.files = await readFiles($('#fFiles', sheet)); d = await api('createTask', p); }
+toast(edit ? 'Saved' : (c ? 'Task created' : `Assigned — ${S.me.coordinatorName} has been emailed`));
+if (!S.me.categories.includes(d.task.category)) S.me.categories.push(d.task.category);
+renderTask(d); loadTasks();
+} catch (err) { setBtnBusy(btn, false, label); fail(err); }
+};
+setTimeout(() => $('#fTitle', sheet).focus(), 50);
+}
+/* ---------------- Submit ---------------- */
+function submitForm(t) {
+const sheet = openModal('Submit & complete', `
+<form id="sf">
+<p style="margin-top:0">Marks <b>${esc(t.title)}</b> as completed.</p>
+<div class="field"><label for="sNote">Submission note</label><textarea class="input" id="sNote" placeholder="Summary of what was done (optional)"></textarea></div>
+${fileField('sFiles', 'Submission files (optional)')}
+${notifyBox('sNotify', t.visibleToSupervisor)}
+<div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="sGo">Submit</button></div>
+</form>`);
+$$('[data-close]', sheet).forEach(b => b.onclick = () => openTask(t.id));
+wirePicked(sheet, 'sFiles');
+$('#sf', sheet).onsubmit = async e => {
+e.preventDefault();
+const btn = $('#sGo', sheet); setBtnBusy(btn, true, 'Submitting…');
+try {
+const files = await readFiles($('#sFiles', sheet));
+const d = await api('submitTask', { id: t.id, note: $('#sNote', sheet).value, files, notify: readNotify(sheet, 'sNotify') });
+toast('Submitted'); renderTask(d); loadTasks();
+} catch (err) { setBtnBusy(btn, false, 'Submit'); fail(err); }
+};
+}
+$('#fab').onclick = () => taskForm(null);
+/* ---------------- Notes (to-do) ---------------- */
+async function loadNotes() { try { S.notes = await api('listNotes'); renderNotes(); } catch (e) { fail(e); } }
+function renderNotes() {
+const el = $('#noteList');
+const open = S.notes.filter(n => !n.done), done = S.notes.filter(n => n.done);
+const item = n => `<div class="note ${n.done ? 'done' : ''}" data-id="${esc(n.id)}"><input type="checkbox" ${n.done ? 'checked' : ''} aria-label="Done"><div class="txt" title="Tap to edit">${esc(n.text)}</div><button class="x" aria-label="Delete">×</button></div>`;
+el.innerHTML = (open.length ? open.map(item).join('') : '<div class="empty" style="padding:24px">Nothing on your list.</div>') +
+(done.length ? `<div class="section-h">Done (${done.length})</div>` + done.map(item).join('') : '');
+$('#clearDone').classList.toggle('hidden', !done.length);
+$$('.note', el).forEach(row => {
+const id = row.dataset.id, n = S.notes.find(x => x.id === id);
+$('input', row).onchange = async e => {
+n.done = e.target.checked; renderNotes();
+try { await api('updateNote', { id, done: n.done }); } catch (err) { fail(err); loadNotes(); }
+};
+$('.x', row).onclick = async () => {
+S.notes = S.notes.filter(x => x.id !== id); renderNotes();
+try { await api('deleteNote', { id }); } catch (err) { fail(err); loadNotes(); }
+};
+$('.txt', row).onclick = () => {
+const ta = document.createElement('textarea');
+ta.className = 'input'; ta.value = n.text; ta.rows = Math.min(6, n.text.split('\n').length + 1);
+$('.txt', row).replaceWith(ta); ta.focus();
+const save = async () => {
+const v = ta.value.trim();
+if (!v || v === n.text) return renderNotes();
+n.text = v; renderNotes();
+try { await api('updateNote', { id, text: v }); } catch (err) { fail(err); loadNotes(); }
+};
+ta.onblur = save;
+ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ta.blur(); } if (e.key === 'Escape') renderNotes(); };
+};
+});
+}
+$('#noteForm').onsubmit = async e => {
+e.preventDefault();
+const inp = $('#noteInput'), text = inp.value.trim();
+if (!text) return;
+inp.value = '';
+const temp = { id: 'tmp' + Date.now(), text, done: false };
+S.notes.unshift(temp); renderNotes();
+try { Object.assign(temp, await api('addNote', { text })); renderNotes(); } catch (err) { fail(err); loadNotes(); }
+};
+$('#clearDone').onclick = async () => {
+S.notes = S.notes.filter(n => !n.done); renderNotes();
+try { await api('clearDoneNotes'); } catch (err) { fail(err); loadNotes(); }
+};
+/* ---------------- PWA ---------------- */
+if (!BOOT.gas && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+start();
+</script>
+</body>
+</html>
